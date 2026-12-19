@@ -8,7 +8,7 @@ Think first. State your assumptions. If the request is unclear or has more than 
 
 ## Goal-driven execution
 
-Turn each task into a verifiable goal and loop until it passes ("add validation" becomes "make tests for invalid input pass"). For multi-step work, state the plan as `step → verify` before starting.
+Turn each task into a verifiable goal and loop until it passes ("add validation" becomes "make tests for invalid input pass"). For multi-step work, state the plan as `step -> verify` before starting.
 
 ## Surgical changes
 
