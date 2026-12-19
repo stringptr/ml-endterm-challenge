@@ -17,7 +17,6 @@ MODEL_LABELS = {
 
 
 def plot_training(model_name, log_csv="runs", outdir="figures"):
-    """x = epoch, y = training loss + train/test accuracy."""
     path = Path(log_csv) / model_name / "log.csv"
     df = pd.read_csv(path)
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4))
@@ -38,10 +37,6 @@ def plot_training(model_name, log_csv="runs", outdir="figures"):
 
 
 def plot_results(results, outdir="figures", filename="eval_all.png", title=None):
-    """Grouped bar chart: error per corruption for every model + avg-error markers.
-
-    results: dict model_name -> dict with 'results' and 'avg_error' (from eval.py json).
-    """
     Path(outdir).mkdir(exist_ok=True)
     categories = ["original"] + CORRUPTIONS
     xs = range(len(categories))

@@ -22,7 +22,6 @@ def load_trained(model_name, ckpt_path, device=None):
 def eval_model(
     model_name, ckpt_path, datadir="data", outdir="results", device=None, smoke=False
 ):
-    """Returns dict: accuracy on original test set + each corruption, and avg-error."""
     device = device or ("cuda" if torch.cuda.is_available() else "cpu")
     model = load_trained(model_name, ckpt_path, device)
     results = {}

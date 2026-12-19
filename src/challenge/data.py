@@ -32,8 +32,6 @@ CORRUPTIONS = [
 ]
 
 
-# Extra corruptions simulators for the wrnx run (robustness-targeted variant).
-# Simulate pixelate: downscale then restore, with bilinear interpolation.
 class RandomResize:
     def __init__(self, sizes=(24, 28)):
         self.sizes = sizes
@@ -44,7 +42,6 @@ class RandomResize:
         return small.resize(pil_img.size, Image.BILINEAR)
 
 
-# Simulate noise corruptions: per-image sigma in [0,1] pixel space, clamped.
 class GaussianNoise:
     def __init__(self, p=0.5, sigma=(0.05, 0.15)):
         self.p = p
@@ -153,7 +150,6 @@ def get_cifar10c_loader(
 
 
 def unnormalize(t):
-    """(C, H, W) normalized tensor -> uint8 HWC for plotting."""
     t = t * torch.tensor(CIFAR_STD).view(3, 1, 1) + torch.tensor(CIFAR_MEAN).view(
         3, 1, 1
     )

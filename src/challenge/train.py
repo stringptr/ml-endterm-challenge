@@ -83,12 +83,6 @@ def make_scheduler(model_name, optimizer, epochs):
 
 
 def load_checkpoint(model, optimizer, scheduler, scaler, ckpt_path, epochs):
-    """Resume from checkpoint if it exists and matches the requested schedule.
-
-    A mismatch (e.g. smoke run with 1 epoch followed by a 200-epoch run) starts
-    fresh: loading the old scheduler state would carry over the wrong T_max.
-    Returns (start_epoch, log_rows).
-    """
     if not Path(ckpt_path).exists():
         return 0, []
     state = torch.load(ckpt_path, map_location="cpu", weights_only=False)
@@ -137,13 +131,6 @@ def train_model(
     seed=1,
     num_workers=2,
 ):
-    """Train one model and log per-epoch metrics to runs/<name>/log.csv.
-
-    Resume-safe: re-running the call continues from the last saved epoch.
-    extra_aug=True: add Gaussian noise + random-resize on top of AugMix
-    (used by the wrnx run targeting noise/pixelate corruptions).
-    smoke=True: 1 epoch on a small subset, for a quick end-to-end check.
-    """
     set_seed(seed)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     batch_size = batch_size or DEFAULT_BATCH[model_name]

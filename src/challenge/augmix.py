@@ -158,7 +158,6 @@ AUGMENTATIONS = [
 
 
 def augment_and_mix(image, severity=3, width=3, depth=-1, alpha=1.0):
-    """Apply AugMix to a numpy uint8 image (H, W, C). Returns uint8."""
     ws = np.float32(np.random.dirichlet([alpha] * width))
     m = np.float32(np.random.beta(alpha, alpha))
     mix = np.zeros_like(image, dtype=np.float32)
@@ -174,8 +173,6 @@ def augment_and_mix(image, severity=3, width=3, depth=-1, alpha=1.0):
 
 
 class AugMix:
-    """torchvision-compatible transform: PIL in, PIL out. Apply before ToTensor."""
-
     def __init__(self, severity=3, width=3, depth=-1, alpha=1.0):
         self.args = (severity, width, depth, alpha)
 

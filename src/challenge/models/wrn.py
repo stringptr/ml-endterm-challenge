@@ -28,7 +28,6 @@ class WideBasic(nn.Module):
 
 
 class WideResNet(nn.Module):
-    # WRN-depth-k: n_blocks = (depth - 4) / 6
     def __init__(self, depth=28, widen=4, dropout=0.0, num_classes=10):
         super().__init__()
         assert (depth - 4) % 6 == 0
