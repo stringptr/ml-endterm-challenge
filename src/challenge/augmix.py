@@ -1,14 +1,11 @@
 """Port of AugMix (Hendrycks et al., ICLR 2020).
 
-Source: https://github.com/google-research/augmix (pytorch/augmix.py), adapted to
-operate purely on numpy uint8 arrays with PIL ops (no cv2 dependency).
-Augmentations are "clean" primitives, not CIFAR-10-C corruptions, so training
-stays within the challenge rules.
+Source: https://github.com/google-research/augmix (pytorch/augmix.py).
 """
+
 import numpy as np
 from PIL import Image, ImageEnhance, ImageOps
 
-# PIL ops that only make sense in a mild range are scaled by severity (1-10)
 MAX_TRANSLATE = 10
 MAX_SHEAR = 0.3
 MAX_ROTATE = 30
@@ -91,33 +88,72 @@ def shear_x(img, level):
     magnitude = _float_parameter(level, MAX_SHEAR)
     if np.random.random() < 0.5:
         magnitude = -magnitude
-    return _np(_pil(img).transform(img.shape[:2], Image.AFFINE, (1, magnitude, 0, 0, 1, 0), resample=Image.BILINEAR))
+    return _np(
+        _pil(img).transform(
+            img.shape[:2],
+            Image.AFFINE,
+            (1, magnitude, 0, 0, 1, 0),
+            resample=Image.BILINEAR,
+        )
+    )
 
 
 def shear_y(img, level):
     magnitude = _float_parameter(level, MAX_SHEAR)
     if np.random.random() < 0.5:
         magnitude = -magnitude
-    return _np(_pil(img).transform(img.shape[:2], Image.AFFINE, (1, 0, 0, magnitude, 1, 0), resample=Image.BILINEAR))
+    return _np(
+        _pil(img).transform(
+            img.shape[:2],
+            Image.AFFINE,
+            (1, 0, 0, magnitude, 1, 0),
+            resample=Image.BILINEAR,
+        )
+    )
 
 
 def translate_x(img, level):
     magnitude = _int_parameter(level, MAX_TRANSLATE)
     if np.random.random() < 0.5:
         magnitude = -magnitude
-    return _np(_pil(img).transform(img.shape[:2], Image.AFFINE, (1, 0, magnitude, 0, 1, 0), resample=Image.BILINEAR))
+    return _np(
+        _pil(img).transform(
+            img.shape[:2],
+            Image.AFFINE,
+            (1, 0, magnitude, 0, 1, 0),
+            resample=Image.BILINEAR,
+        )
+    )
 
 
 def translate_y(img, level):
     magnitude = _int_parameter(level, MAX_TRANSLATE)
     if np.random.random() < 0.5:
         magnitude = -magnitude
-    return _np(_pil(img).transform(img.shape[:2], Image.AFFINE, (1, 0, 0, 0, 1, magnitude), resample=Image.BILINEAR))
+    return _np(
+        _pil(img).transform(
+            img.shape[:2],
+            Image.AFFINE,
+            (1, 0, 0, 0, 1, magnitude),
+            resample=Image.BILINEAR,
+        )
+    )
 
 
 AUGMENTATIONS = [
-    autocontrast, equalize, rotate, solarize, color, posterize,
-    contrast, brightness, sharpness, shear_x, shear_y, translate_x, translate_y,
+    autocontrast,
+    equalize,
+    rotate,
+    solarize,
+    color,
+    posterize,
+    contrast,
+    brightness,
+    sharpness,
+    shear_x,
+    shear_y,
+    translate_x,
+    translate_y,
 ]
 
 

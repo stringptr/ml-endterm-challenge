@@ -2,6 +2,7 @@
 
 Reference implementation: https://github.com/kuangliu/pytorch-cifar (MIT).
 """
+
 import torch.nn as nn
 import torch.nn.functional as F
 
@@ -14,8 +15,11 @@ class WideBasic(nn.Module):
         self.bn2 = nn.BatchNorm2d(out_ch)
         self.conv2 = nn.Conv2d(out_ch, out_ch, 3, 1, 1, bias=False)
         self.dropout = nn.Dropout(dropout)
-        self.shortcut = nn.Identity() if in_ch == out_ch and stride == 1 else \
-            nn.Conv2d(in_ch, out_ch, 1, stride, bias=False)
+        self.shortcut = (
+            nn.Identity()
+            if in_ch == out_ch and stride == 1
+            else nn.Conv2d(in_ch, out_ch, 1, stride, bias=False)
+        )
 
     def forward(self, x):
         out = self.dropout(self.conv1(F.relu(self.bn1(x))))

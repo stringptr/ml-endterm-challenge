@@ -1,4 +1,5 @@
 """Training loop with per-epoch CSV logging, AMP, cosine schedule, checkpoint/resume."""
+
 import csv
 import math
 import random
@@ -12,13 +13,12 @@ import torch.nn as nn
 from challenge.data import get_test_loader, get_train_loader
 from challenge.models import build_model
 
-# AugMix default recipe: single view (no JSD) to fit 4GB GPU memory
+# AugMix default recipe
 DEFAULT_BATCH = {"wrn": 64, "wrn10": 32, "cct": 128, "vit": 128}
 DEFAULT_LR = {"wrn": 0.1, "wrn10": 0.04, "cct": 5e-4, "vit": 5e-4}
 WARMUP_EPOCHS = 5
 
-# wrnx shares wrn's hyperparameters (batch/lr) so the only difference vs "wrn"
-# is the extra augmentation.
+# wrnx shares wrn's hyperparameters (batch/lr)
 DEFAULT_BATCH.update({"wrnx": 64})
 DEFAULT_LR.update({"wrnx": 0.1})
 
@@ -64,8 +64,9 @@ def evaluate(model, loader, device):
 
 def make_optimizer(model_name, model, lr):
     if model_name.startswith("wrn"):
-        return torch.optim.SGD(model.parameters(), lr=lr, momentum=0.9,
-                               weight_decay=5e-4, nesterov=True)
+        return torch.optim.SGD(
+            model.parameters(), lr=lr, momentum=0.9, weight_decay=5e-4, nesterov=True
+        )
     return torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.05)
 
 
@@ -74,9 +75,11 @@ def make_scheduler(model_name, optimizer, epochs):
     if model_name.startswith("wrn"):
         return cosine
     warmup = torch.optim.lr_scheduler.LinearLR(
-        optimizer, start_factor=0.01, total_iters=WARMUP_EPOCHS)
+        optimizer, start_factor=0.01, total_iters=WARMUP_EPOCHS
+    )
     return torch.optim.lr_scheduler.SequentialLR(
-        optimizer, [warmup, cosine], milestones=[WARMUP_EPOCHS])
+        optimizer, [warmup, cosine], milestones=[WARMUP_EPOCHS]
+    )
 
 
 def load_checkpoint(model, optimizer, scheduler, scaler, ckpt_path, epochs):
@@ -90,8 +93,10 @@ def load_checkpoint(model, optimizer, scheduler, scaler, ckpt_path, epochs):
         return 0, []
     state = torch.load(ckpt_path, map_location="cpu", weights_only=False)
     if state.get("epochs") != epochs:
-        print(f"[resume] checkpoint epochs={state.get('epochs')} != requested "
-              f"{epochs} -> starting fresh (old checkpoint discarded)")
+        print(
+            f"[resume] checkpoint epochs={state.get('epochs')} != requested "
+            f"{epochs} -> starting fresh (old checkpoint discarded)"
+        )
         return 0, []
     model.load_state_dict(state["model"])
     optimizer.load_state_dict(state["optimizer"])
@@ -100,24 +105,38 @@ def load_checkpoint(model, optimizer, scheduler, scaler, ckpt_path, epochs):
     return state["epoch"] + 1, state.get("log", [])
 
 
-def save_checkpoint(model, optimizer, scheduler, scaler, epoch, log, ckpt_path,
-                    epochs=None):
+def save_checkpoint(
+    model, optimizer, scheduler, scaler, epoch, log, ckpt_path, epochs=None
+):
     run_dir = Path(ckpt_path).parent
     run_dir.mkdir(parents=True, exist_ok=True)
-    torch.save({
-        "model": model.state_dict(),
-        "optimizer": optimizer.state_dict(),
-        "scheduler": scheduler.state_dict(),
-        "scaler": scaler.state_dict(),
-        "epoch": epoch,
-        "epochs": epochs,
-        "log": log,
-    }, ckpt_path)
+    torch.save(
+        {
+            "model": model.state_dict(),
+            "optimizer": optimizer.state_dict(),
+            "scheduler": scheduler.state_dict(),
+            "scaler": scaler.state_dict(),
+            "epoch": epoch,
+            "epochs": epochs,
+            "log": log,
+        },
+        ckpt_path,
+    )
 
 
-def train_model(model_name, epochs=200, batch_size=None, lr=None, datadir="data",
-                outdir="runs", use_augmix=True, extra_aug=False, smoke=False,
-                seed=1, num_workers=2):
+def train_model(
+    model_name,
+    epochs=200,
+    batch_size=None,
+    lr=None,
+    datadir="data",
+    outdir="runs",
+    use_augmix=True,
+    extra_aug=False,
+    smoke=False,
+    seed=1,
+    num_workers=2,
+):
     """Train one model and log per-epoch metrics to runs/<name>/log.csv.
 
     Resume-safe: re-running the call continues from the last saved epoch.
@@ -140,31 +159,44 @@ def train_model(model_name, epochs=200, batch_size=None, lr=None, datadir="data"
     optimizer = make_optimizer(model_name, model, lr)
     scheduler = make_scheduler(model_name, optimizer, epochs)
     scaler = torch.amp.GradScaler("cuda", enabled=device == "cuda")
-    start_epoch, log = load_checkpoint(model, optimizer, scheduler, scaler,
-                                       run_dir / "ckpt.pt", epochs)
+    start_epoch, log = load_checkpoint(
+        model, optimizer, scheduler, scaler, run_dir / "ckpt.pt", epochs
+    )
 
-    train_loader = get_train_loader(datadir, batch_size, use_augmix,
-                                    extra_aug, num_workers, subset)
+    train_loader = get_train_loader(
+        datadir, batch_size, use_augmix, extra_aug, num_workers, subset
+    )
     test_loader = get_test_loader(datadir, 1000, num_workers)
     n_params = sum(p.numel() for p in model.parameters())
 
     for epoch in range(start_epoch, epochs):
         t0 = time.time()
-        train_loss, train_acc = train_one_epoch(model, train_loader,
-                                                optimizer, scaler, device)
+        train_loss, train_acc = train_one_epoch(
+            model, train_loader, optimizer, scaler, device
+        )
         test_acc = evaluate(model, test_loader, device)
         current_lr = optimizer.param_groups[0]["lr"]
         scheduler.step()
         dt = time.time() - t0
-        log.append({"epoch": epoch + 1, "lr": current_lr,
-                    "train_loss": train_loss, "train_acc": train_acc,
-                    "test_acc": test_acc, "epoch_time": dt})
-        print(f"[{model_name}] epoch {epoch + 1}/{epochs} "
-              f"loss {train_loss:.4f} train_acc {train_acc:.4f} "
-              f"test_acc {test_acc:.4f} lr {current_lr:.5f} {dt:.0f}s",
-              flush=True)
-        save_checkpoint(model, optimizer, scheduler, scaler, epoch, log,
-                        run_dir / "ckpt.pt", epochs)
+        log.append(
+            {
+                "epoch": epoch + 1,
+                "lr": current_lr,
+                "train_loss": train_loss,
+                "train_acc": train_acc,
+                "test_acc": test_acc,
+                "epoch_time": dt,
+            }
+        )
+        print(
+            f"[{model_name}] epoch {epoch + 1}/{epochs} "
+            f"loss {train_loss:.4f} train_acc {train_acc:.4f} "
+            f"test_acc {test_acc:.4f} lr {current_lr:.5f} {dt:.0f}s",
+            flush=True,
+        )
+        save_checkpoint(
+            model, optimizer, scheduler, scaler, epoch, log, run_dir / "ckpt.pt", epochs
+        )
         with open(run_dir / "log.csv", "w", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=list(log[0].keys()))
             writer.writeheader()

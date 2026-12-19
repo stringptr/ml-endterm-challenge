@@ -1,4 +1,5 @@
 """Evaluate checkpoints on CIFAR-10 test and all 15 CIFAR-10-C corruptions (severity 5)."""
+
 import json
 from pathlib import Path
 
@@ -18,8 +19,9 @@ def load_trained(model_name, ckpt_path, device=None):
     return model
 
 
-def eval_model(model_name, ckpt_path, datadir="data", outdir="results",
-               device=None, smoke=False):
+def eval_model(
+    model_name, ckpt_path, datadir="data", outdir="results", device=None, smoke=False
+):
     """Returns dict: accuracy on original test set + each corruption, and avg-error."""
     device = device or ("cuda" if torch.cuda.is_available() else "cpu")
     model = load_trained(model_name, ckpt_path, device)

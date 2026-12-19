@@ -1,9 +1,8 @@
 """Compact Convolutional Transformer (Hassani & Khasahmadi, 2021).
 
 Reference: https://github.com/SHI-Labs/Compact-Transformers (BSD-3).
-Convolutional tokenizer puts this in the "CNN + Transformer" category.
-For 32x32 CIFAR images we use two conv+maxpool stages -> 8x8 = 64 tokens.
 """
+
 import torch
 import torch.nn as nn
 
@@ -12,9 +11,13 @@ class ConvTokenizer(nn.Module):
     def __init__(self, dim=192):
         super().__init__()
         self.net = nn.Sequential(
-            nn.Conv2d(3, 64, 3, 1, 1, bias=False), nn.BatchNorm2d(64), nn.ReLU(),
+            nn.Conv2d(3, 64, 3, 1, 1, bias=False),
+            nn.BatchNorm2d(64),
+            nn.ReLU(),
             nn.MaxPool2d(2),
-            nn.Conv2d(64, 128, 3, 1, 1, bias=False), nn.BatchNorm2d(128), nn.ReLU(),
+            nn.Conv2d(64, 128, 3, 1, 1, bias=False),
+            nn.BatchNorm2d(128),
+            nn.ReLU(),
             nn.MaxPool2d(2),
             nn.Conv2d(128, dim, 3, 1, 1),
         )
@@ -24,16 +27,28 @@ class ConvTokenizer(nn.Module):
 
 
 class CCT(nn.Module):
-    def __init__(self, dim=192, depth=7, heads=3, mlp_ratio=2.0,
-                 dropout=0.1, attn_dropout=0.1, num_classes=10):
+    def __init__(
+        self,
+        dim=192,
+        depth=7,
+        heads=3,
+        mlp_ratio=2.0,
+        dropout=0.1,
+        attn_dropout=0.1,
+        num_classes=10,
+    ):
         super().__init__()
         self.tokenizer = ConvTokenizer(dim)
         self.cls = nn.Parameter(torch.zeros(1, 1, dim))
         self.pos = nn.Parameter(torch.zeros(1, 64 + 1, dim))  # CLS + tokens
         self.pos_drop = nn.Dropout(dropout)
         layer = nn.TransformerEncoderLayer(
-            d_model=dim, nhead=heads, dim_feedforward=int(dim * mlp_ratio),
-            dropout=attn_dropout, activation="gelu", batch_first=True,
+            d_model=dim,
+            nhead=heads,
+            dim_feedforward=int(dim * mlp_ratio),
+            dropout=attn_dropout,
+            activation="gelu",
+            batch_first=True,
             norm_first=True,
         )
         self.encoder = nn.TransformerEncoder(layer, depth, norm=nn.LayerNorm(dim))
