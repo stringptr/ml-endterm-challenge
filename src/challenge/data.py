@@ -3,6 +3,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
+from PIL import Image
 from torch.utils.data import DataLoader, TensorDataset
 from torchvision import datasets, transforms
 
@@ -11,7 +12,6 @@ from challenge.augmix import AugMix
 CIFAR_MEAN = (0.4914, 0.4822, 0.4465)
 CIFAR_STD = (0.2470, 0.2435, 0.2616)
 
-# The 15 CIFAR-10-C corruptions, in benchmark order (severity 5 used for eval)
 CORRUPTIONS = [
     "gaussian_noise", "shot_noise", "impulse_noise",
     "defocus_blur", "glass_blur", "motion_blur", "zoom_blur",
@@ -19,15 +19,47 @@ CORRUPTIONS = [
     "contrast", "elastic_transform", "pixelate", "jpeg_compression",
 ]
 
+# Extra corruptions simulators for the wrnx run (robustness-targeted variant).
+# Simulate pixelate: downscale then restore, with bilinear interpolation.
+class RandomResize:
+    def __init__(self, sizes=(24, 28)):
+        self.sizes = sizes
 
-def train_transform(use_augmix=True):
+    def __call__(self, pil_img):
+        s = np.random.randint(self.sizes[0], self.sizes[1] + 1)
+        small = pil_img.resize((s, s), Image.BILINEAR)
+        return small.resize(pil_img.size, Image.BILINEAR)
+
+
+# Simulate noise corruptions: per-image sigma in [0,1] pixel space, clamped.
+class GaussianNoise:
+    def __init__(self, p=0.5, sigma=(0.05, 0.15)):
+        self.p = p
+        self.sigma = sigma
+
+    def __call__(self, tensor):
+        if np.random.random() >= self.p:
+            return tensor
+        sigma = np.random.uniform(*self.sigma)
+        noise = torch.randn_like(tensor) * sigma
+        return (tensor + noise).clamp(0, 1)
+
+
+def train_transform(use_augmix=True, extra_aug=False):
+    """extra_aug: Gaussian noise + random-resize on top of the standard
+    pipeline. Used only by the wrnx run (robustness-targeted variant)."""
     ops = [
         transforms.RandomCrop(32, padding=4),
         transforms.RandomHorizontalFlip(),
     ]
+    if extra_aug:
+        ops.append(RandomResize(sizes=(24, 28)))
     if use_augmix:
         ops.append(AugMix(severity=3))
-    ops += [transforms.ToTensor(), transforms.Normalize(CIFAR_MEAN, CIFAR_STD)]
+    ops += [transforms.ToTensor()]
+    if extra_aug:
+        ops.append(GaussianNoise(p=0.5, sigma=(0.05, 0.15)))
+    ops += [transforms.Normalize(CIFAR_MEAN, CIFAR_STD)]
     return transforms.Compose(ops)
 
 
@@ -39,9 +71,9 @@ def test_transform():
 
 
 def get_train_loader(datadir="data", batch_size=64, use_augmix=True,
-                     num_workers=2, subset=None, shuffle=True):
+                     extra_aug=False, num_workers=2, subset=None, shuffle=True):
     ds = datasets.CIFAR10(datadir, train=True, download=True,
-                          transform=train_transform(use_augmix))
+                          transform=train_transform(use_augmix, extra_aug))
     if subset is not None:
         ds = torch.utils.data.Subset(ds, range(subset))
     return DataLoader(ds, batch_size=batch_size, shuffle=shuffle,

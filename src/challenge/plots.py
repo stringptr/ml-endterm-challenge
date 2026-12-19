@@ -7,6 +7,7 @@ import pandas as pd
 from challenge.data import CORRUPTIONS
 
 MODEL_LABELS = {"wrn": "WRN-28-4 (CNN)", "wrn10": "WRN-28-10 (CNN)",
+                "wrnx": "WRN-28-4 + Noise/Resize",
                 "cct": "CCT (CNN+Transformer)", "vit": "ViT (Transformer)"}
 
 
@@ -29,7 +30,8 @@ def plot_training(model_name, log_csv="runs", outdir="figures"):
     return out
 
 
-def plot_results(results, outdir="figures", filename="eval_all.png"):
+def plot_results(results, outdir="figures", filename="eval_all.png",
+                 title=None):
     """Grouped bar chart: error per corruption for every model + avg-error markers.
 
     results: dict model_name -> dict with 'results' and 'avg_error' (from eval.py json).
@@ -46,7 +48,7 @@ def plot_results(results, outdir="figures", filename="eval_all.png"):
     ax.set_xticks([x + 0.4 - width / 2 for x in xs], categories, rotation=45,
                   ha="right")
     ax.set_ylabel("Error (1 - accuracy)")
-    ax.set_title("Evaluasi CIFAR-10 (original) dan CIFAR-10-C (severity 5)")
+    ax.set_title(title or "Evaluasi CIFAR-10 (original) dan CIFAR-10-C (severity 5)")
     ax.axhline(0.3, color="gray", lw=0.8, ls="--")
     ax.axhline(0.2, color="gray", lw=0.8, ls="--")
     ax.legend()

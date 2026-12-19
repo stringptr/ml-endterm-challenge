@@ -17,6 +17,11 @@ DEFAULT_BATCH = {"wrn": 64, "wrn10": 32, "cct": 128, "vit": 128}
 DEFAULT_LR = {"wrn": 0.1, "wrn10": 0.04, "cct": 5e-4, "vit": 5e-4}
 WARMUP_EPOCHS = 5
 
+# wrnx shares wrn's hyperparameters (batch/lr) so the only difference vs "wrn"
+# is the extra augmentation.
+DEFAULT_BATCH.update({"wrnx": 64})
+DEFAULT_LR.update({"wrnx": 0.1})
+
 
 def set_seed(seed):
     random.seed(seed)
@@ -111,11 +116,13 @@ def save_checkpoint(model, optimizer, scheduler, scaler, epoch, log, ckpt_path,
 
 
 def train_model(model_name, epochs=200, batch_size=None, lr=None, datadir="data",
-                outdir="runs", use_augmix=True, smoke=False, seed=1,
-                num_workers=2):
+                outdir="runs", use_augmix=True, extra_aug=False, smoke=False,
+                seed=1, num_workers=2):
     """Train one model and log per-epoch metrics to runs/<name>/log.csv.
 
     Resume-safe: re-running the call continues from the last saved epoch.
+    extra_aug=True: add Gaussian noise + random-resize on top of AugMix
+    (used by the wrnx run targeting noise/pixelate corruptions).
     smoke=True: 1 epoch on a small subset, for a quick end-to-end check.
     """
     set_seed(seed)
@@ -137,7 +144,7 @@ def train_model(model_name, epochs=200, batch_size=None, lr=None, datadir="data"
                                        run_dir / "ckpt.pt", epochs)
 
     train_loader = get_train_loader(datadir, batch_size, use_augmix,
-                                    num_workers, subset)
+                                    extra_aug, num_workers, subset)
     test_loader = get_test_loader(datadir, 1000, num_workers)
     n_params = sum(p.numel() for p in model.parameters())
 

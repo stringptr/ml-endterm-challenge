@@ -116,6 +116,22 @@ md("""### 2c. Training ViT (Transformer murni)""")
 code("""model_vit, n_params = train_model("vit", epochs=1 if SMOKE else 200, smoke=SMOKE)
 print("ViT params:", f"{n_params/1e6:.2f}M")""")
 
+md("""### 2d. Training WRN-28-4 + augmentasi ekstra (wrnx)
+
+Variasi tambahan di luar perbandingan 3 model di atas. WRN dilatih ulang dengan **augmentasi
+ekstra** (`extra_aug=True`): **Gaussian noise** (p=0.5, σ ~ U[0.05, 0.15]) dan
+**random-resize** (downscale 24–28 px lalu kembali ke 32) di atas pipeline AugMix standar.
+Tujuannya menambal kelemahan WRN pada kelompok korupsi *noise* (gaussian/shot/impulse —
+33% dari total error) dan `pixelate`, yang tidak ditiru oleh ops AugMix.
+
+Run ini terpisah (`runs/wrnx/`) dengan hyperparameter yang identik dengan WRN biasa —
+satu-satunya perbedaan adalah augmentasinya, sehingga efeknya bisa diatribusikan dengan
+bersih. Perbandingan 3 model di atas tetap apple-to-apple dengan pipeline yang sama.""")
+
+code("""model_wrnx, n_params = train_model("wrnx", epochs=1 if SMOKE else 200,
+                                   extra_aug=True, smoke=SMOKE)
+print("WRN-28-4+ params:", f"{n_params/1e6:.2f}M")""")
+
 md("""## 3. Visualisasi Progress Pelatihan (Kriteria 3)
 
 Sumbu-x: epoch; sumbu-y: training loss dan accuracy (train & test).""")
@@ -123,7 +139,7 @@ Sumbu-x: epoch; sumbu-y: training loss dan accuracy (train & test).""")
 code("""from challenge.plots import plot_training
 import matplotlib.image as mpimg
 
-for name in ["wrn", "cct", "vit"]:
+for name in ["wrn", "cct", "vit", "wrnx"]:
     out = plot_training(name)
     plt.figure(figsize=(12, 4))
     plt.imshow(mpimg.imread(out)); plt.axis("off"); plt.title(name)
@@ -132,23 +148,34 @@ for name in ["wrn", "cct", "vit"]:
 md("""## 4. Evaluasi (Kriteria 4 & 5)
 
 Evaluasi pada test set CIFAR-10 asli + seluruh 15 tipe korupsi CIFAR-10-C severity 5
-(10.000 contoh per korupsi, `gaussian_noise` → `jpeg_compression`).
-Run pertama mengunduh CIFAR-10-C (±3GB) ke `data/`.""")
+(10.000 contoh per korupsi, `gaussian_noise` → `jpeg_compression`). Jalankan setelah
+keempat training selesai. CIFAR-10-C diambil dari `data/CIFAR-10-C/` (tar sudah
+terverifikasi MD5-nya, tidak perlu download ulang).""")
 
 code("""import json
 from pathlib import Path
 from challenge.eval import eval_model
 
-for name in ["wrn", "cct", "vit"]:
+NAMES = ["wrn", "cct", "vit", "wrnx"]
+for name in NAMES:
     eval_model(name, f"runs/{name}/ckpt.pt", smoke=SMOKE)
 
-results = {name: json.load(open(Path("results") / f"{name}.json"))
-           for name in ["wrn", "cct", "vit"]}""")
+results = {name: json.load(open(Path("results") / f"{name}.json")) for name in NAMES}""")
 
 code("""from challenge.plots import plot_results
 
-out = plot_results(results)
 import matplotlib.image as mpimg
+
+out = plot_results({k: results[k] for k in ["wrn", "cct", "vit"]},
+                   filename="eval_3way.png",
+                   title="Perbandingan 3 arsitektur (pipeline augmentasi identik)")
+plt.figure(figsize=(14, 6))
+plt.imshow(mpimg.imread(out)); plt.axis("off")
+plt.show()
+
+out = plot_results({k: results[k] for k in ["wrn", "wrnx"]},
+                   filename="eval_extra_aug.png",
+                   title="Efek augmentasi ekstra: WRN vs WRN+ (hanya beda augmentasi)")
 plt.figure(figsize=(14, 6))
 plt.imshow(mpimg.imread(out)); plt.axis("off")
 plt.show()
@@ -162,13 +189,63 @@ df""")
 
 md("""## Analisis
 
-(angka diisi setelah evaluasi)
+### Perbandingan 3 arsitektur (pipeline augmentasi identik)
 
-- Perbandingan CNN vs Transformer terhadap korupsi: lihat bar chart di atas.
-  Paper pembanding: [Bhojanapalli et al. 2021](https://arxiv.org/abs/2103.14586),
-  [Paul & Chen 2022](https://arxiv.org/abs/2105.07581).
-- Referensi robustness benchmark: [RobustBench](https://robustbench.github.io),
+| Model | Param | Clean acc | avg-error (sev 5) |
+|---|---|---|---|
+| **WRN-28-4** (CNN) | 5.85M | **0.9571** | **0.2102** |
+| CCT (CNN+Transformer) | 2.39M | 0.9167 | 0.2855 |
+| ViT (Transformer) | 5.36M | 0.8449 | 0.3395 |
+
+CNN (WRN) menang di **kedua** metrik — akurasi bersih dan keandalan terhadap korupsi —
+meski ukurannya di tengah. Temuan ini konsisten dengan literatur: robustness lebih
+ditentukan oleh strategi augmentasi (AugMix) daripada jenis arsitektur.
+
+- **CCT** berada di posisi tengah. Tokenizer konvolusionalnya memberi sebagian keunggulan
+  CNN (akurasi bersih 0.9167), tetapi kapasitasnya lebih kecil (2.39M param) dan
+  perhatian global-nya kurang menguntungkan pada korupsi bertingkat rendah seperti
+  `contrast` (acc 0.5260 vs WRN 0.8115).
+- **ViT dari scratch** paling rapuh, terutama pada `contrast` (0.4058), `fog` (0.5953),
+  dan `frost` (0.6900). Ini sejalan dengan temuan
+  [Bhojanapalli et al. 2021](https://arxiv.org/abs/2103.14586) bahwa ViT tidak otomatis
+  lebih robust terhadap korupsi — keunggulan robustness Transformer lebih ditentukan
+  pipeline training ([Paul & Chen 2022](https://arxiv.org/abs/2105.07581)), dan pada
+  data sekecil CIFAR-10 model transformer murni butuh data/regularisasi jauh lebih besar.
+
+### Analisis kelemahan WRN (dasar pemilihan augmentasi ekstra)
+
+Rincian error (1 − acc) WRN per kelompok korupsi:
+
+| Kelompok | Korupsi | Jumlah error | Porsi |
+|---|---|---|---|
+| Noise | gaussian 0.346, shot 0.306, impulse 0.393 | 1.044 | 33% |
+| Digital | elastic 0.179, pixelate 0.388, jpeg 0.188 | 0.755 | 24% |
+| Blur | defocus 0.089, glass 0.304, motion 0.128, zoom 0.117 | 0.638 | 20% |
+| Weather | snow 0.141, frost 0.184, fog 0.143 | 0.468 | 15% |
+| Brightness+contrast | 0.060 + 0.188 | 0.249 | 8% |
+
+Dua kelemahan terbesar: (1) korupsi *noise* — sepertiga dari total error, karena ops AugMix
+tidak meniru korupsi noise frekuensi tinggi; (2) `pixelate` — karena tidak ada ops AugMix
+yang meniru downscale-upscale. Keduanya dijawab oleh augmentasi ekstra pada run **wrnx**:
+Gaussian noise dan random-resize (lihat sel 2d).
+
+### Efek augmentasi ekstra (WRN vs WRN+)
+
+(angka diisi setelah run wrnx selesai; lihat chart kedua pada bagian evaluasi)
+
+- Perbandingan `gaussian_noise`, `shot_noise`, `impulse_noise`, dan `pixelate` antara WRN
+  dan WRN+ menunjukkan efek langsung dari kedua transform baru.
+- Perhatikan juga trade-off pada akurasi bersih (original) — augmentasi noise umumnya
+  menurunkan akurasi bersih beberapa poin.
+
+### Referensi
+
+- Robustness benchmark: [RobustBench](https://robustbench.github.io),
   paper CIFAR-10-C [Hendrycks & Dietterich 2019](https://arxiv.org/abs/1903.12261).
+- Perbandingan robustness CNN vs Transformer:
+  [Bhojanapalli et al. 2021](https://arxiv.org/abs/2103.14586),
+  [Paul & Chen 2022](https://arxiv.org/abs/2105.07581).
+- AugMix: [Hendrycks et al. 2020](https://arxiv.org/abs/1912.02781).
 
 ### Pranala sumber kode yang digunakan
 - AugMix: https://github.com/google-research/augmix (port ops di `src/challenge/augmix.py`)
