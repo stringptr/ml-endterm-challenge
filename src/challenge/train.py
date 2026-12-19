@@ -74,11 +74,20 @@ def make_scheduler(model_name, optimizer, epochs):
         optimizer, [warmup, cosine], milestones=[WARMUP_EPOCHS])
 
 
-def load_checkpoint(model, optimizer, scheduler, scaler, ckpt_path):
-    """Resume from checkpoint if it exists. Returns (start_epoch, log_rows)."""
+def load_checkpoint(model, optimizer, scheduler, scaler, ckpt_path, epochs):
+    """Resume from checkpoint if it exists and matches the requested schedule.
+
+    A mismatch (e.g. smoke run with 1 epoch followed by a 200-epoch run) starts
+    fresh: loading the old scheduler state would carry over the wrong T_max.
+    Returns (start_epoch, log_rows).
+    """
     if not Path(ckpt_path).exists():
         return 0, []
     state = torch.load(ckpt_path, map_location="cpu", weights_only=False)
+    if state.get("epochs") != epochs:
+        print(f"[resume] checkpoint epochs={state.get('epochs')} != requested "
+              f"{epochs} -> starting fresh (old checkpoint discarded)")
+        return 0, []
     model.load_state_dict(state["model"])
     optimizer.load_state_dict(state["optimizer"])
     scheduler.load_state_dict(state["scheduler"])
@@ -86,13 +95,17 @@ def load_checkpoint(model, optimizer, scheduler, scaler, ckpt_path):
     return state["epoch"] + 1, state.get("log", [])
 
 
-def save_checkpoint(model, optimizer, scheduler, scaler, epoch, log, ckpt_path):
+def save_checkpoint(model, optimizer, scheduler, scaler, epoch, log, ckpt_path,
+                    epochs=None):
+    run_dir = Path(ckpt_path).parent
+    run_dir.mkdir(parents=True, exist_ok=True)
     torch.save({
         "model": model.state_dict(),
         "optimizer": optimizer.state_dict(),
         "scheduler": scheduler.state_dict(),
         "scaler": scaler.state_dict(),
         "epoch": epoch,
+        "epochs": epochs,
         "log": log,
     }, ckpt_path)
 
@@ -121,7 +134,7 @@ def train_model(model_name, epochs=200, batch_size=None, lr=None, datadir="data"
     scheduler = make_scheduler(model_name, optimizer, epochs)
     scaler = torch.amp.GradScaler("cuda", enabled=device == "cuda")
     start_epoch, log = load_checkpoint(model, optimizer, scheduler, scaler,
-                                       run_dir / "ckpt.pt")
+                                       run_dir / "ckpt.pt", epochs)
 
     train_loader = get_train_loader(datadir, batch_size, use_augmix,
                                     num_workers, subset)
@@ -144,7 +157,7 @@ def train_model(model_name, epochs=200, batch_size=None, lr=None, datadir="data"
               f"test_acc {test_acc:.4f} lr {current_lr:.5f} {dt:.0f}s",
               flush=True)
         save_checkpoint(model, optimizer, scheduler, scaler, epoch, log,
-                        run_dir / "ckpt.pt")
+                        run_dir / "ckpt.pt", epochs)
         with open(run_dir / "log.csv", "w", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=list(log[0].keys()))
             writer.writeheader()

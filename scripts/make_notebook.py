@@ -40,7 +40,6 @@ sys.path.insert(0, str(pathlib.Path("src").resolve()))
 # Set SMOKE=False untuk training penuh.
 SMOKE = False
 
-EPOCHS = 1 if SMOKE else {"wrn": 200, "cct": 200, "vit": 200}
 DEVICE = "cuda" if __import__("torch").cuda.is_available() else "cpu"
 print("device:", DEVICE)""")
 
