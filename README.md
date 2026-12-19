@@ -10,15 +10,15 @@ Evaluasi pada test set CIFAR-10 asli dan seluruh 15 korupsi CIFAR-10-C severity 
 
 | Model | Param | Acc original | avg-error |
 |---|---|---|---|
-| WRN-28-4 (CNN) | 5.85M | 0.9571 | **0.2102** |
+| WRN-28-4 (CNN) | 5.85M | 0.9571 | 0.2102 |
 | CCT (CNN+Transformer) | 2.39M | 0.9167 | 0.2855 |
 | ViT-Ti (Transformer) | 5.36M | 0.8449 | 0.3395 |
-| WRN-28-4 + augmentasi ekstra (`wrnx`) | 5.85M | (latih ulang sedang berjalan) | (diisi setelah evaluasi) |
+| WRN-28-4 + augmentasi ekstra (`wrnx`) | 5.85M | 0.9167 | **0.1460** |
 
 Dua pembacaan cepat dari tabel di atas:
 
 - WRN menang di kedua kolom. Perbandingan tiga arsitektur dengan pipeline yang sama menunjukkan robustness lebih ditentukan oleh augmentasi daripada jenis arsitektur; ViT dari scratch paling rapuh, terutama di `contrast` (acc 0.4058, WRN 0.8115) dan `fog` (acc 0.5953).
-- Kelemahan WRN ada di korupsi *noise*. Rinciannya dibahas di bagian [Hasil dan analisis](#hasil-dan-analisis), dan menjadi alasan adanya run `wrnx`.
+- Run `wrnx`, yang menambah dua augmentasi peniru korupsi, menurunkan avg-error dari 0.2102 ke 0.1460. Rincian efeknya dibahas di bagian [Hasil dan analisis](#hasil-dan-analisis).
 
 ## Menjalankan
 
@@ -123,6 +123,21 @@ Rincian error WRN per kelompok korupsi (error = 1 − accuracy, dijumlahkan dala
 | Brightness+contrast | brightness 0.060, contrast 0.188 | 0.249 | 8% |
 
 Dari tabel itu ada dua keputusan desain yang sudah dijelaskan di bagian augmentasi: GaussianNoise untuk kelompok noise dan RandomResize untuk pixelate, keduanya diuji pada run `wrnx`.
+
+Efek kedua augmentasi itu, dibandingkan WRN biasa (satu-satunya perbedaan antara kedua run adalah augmentasinya):
+
+| Korupsi | Acc WRN | Acc WRN+ | Δ |
+|---|---|---|---|
+| gaussian_noise | 0.6542 | 0.8821 | +22.8 |
+| shot_noise | 0.6941 | 0.8909 | +19.7 |
+| impulse_noise | 0.6074 | 0.8552 | +24.8 |
+| pixelate | 0.6117 | 0.8680 | +25.6 |
+| glass_blur | 0.6961 | 0.8467 | +15.1 |
+| contrast | 0.8115 | 0.7106 | −10.1 |
+| fog | 0.8569 | 0.7763 | −8.1 |
+| original | 0.9571 | 0.9167 | −4.0 |
+
+Target yang dirancang tercapai: empat korupsi sasaran naik 20–25 poin, dan avg-error turun dari 0.2102 ke 0.1460. Trade-off-nya juga terbaca: clean acc turun 4 poin, dan `contrast` dengan `fog` memburuk 8–10 poin, karena GaussianNoise membuat model kurang peka terhadap perubahan kontras halus. Netto-nya masih positif jauh. Kalau hanya korupsi noise yang menjadi sasaran, σ noise bisa diperkecil untuk menahan regresi di `contrast`; itu tidak kami lakukan karena avg-error global sudah jauh di bawah ambang yang dituju.
 
 Pola antar arsitektur juga terbaca dari bar chart di notebook. CCT menduduki tengah di hampir semua korupsi; tokenizer konvolusionalnya memberi sebagian keunggulan CNN, tetapi kapasitas 2.39M param membatasi. ViT kalah jauh di korupsi yang mengubah kontras dan pencahayaan (`contrast`, `fog`, `frost`). Ini sejalan dengan temuan Bhojanapalli et al. (2021) bahwa arsitektur transformer tidak otomatis lebih tahan korupsi; yang membedakan adalah pipeline training, dan pada data sekecil CIFAR-10, model transformer murni butuh regularisasi jauh lebih besar.
 

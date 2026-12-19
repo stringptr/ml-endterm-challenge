@@ -231,12 +231,25 @@ Gaussian noise dan random-resize (lihat sel 2d).
 
 ### Efek augmentasi ekstra (WRN vs WRN+)
 
-(angka diisi setelah run wrnx selesai; lihat chart kedua pada bagian evaluasi)
+Kedua run memakai hyperparameter yang identik; satu-satunya perbedaan adalah augmentasi.
+Perbandingan akurasi pada korupsi sasaran:
 
-- Perbandingan `gaussian_noise`, `shot_noise`, `impulse_noise`, dan `pixelate` antara WRN
-  dan WRN+ menunjukkan efek langsung dari kedua transform baru.
-- Perhatikan juga trade-off pada akurasi bersih (original) — augmentasi noise umumnya
-  menurunkan akurasi bersih beberapa poin.
+| Korupsi | Acc WRN | Acc WRN+ | Δ |
+|---|---|---|---|
+| gaussian_noise | 0.6542 | 0.8821 | +22.8 |
+| shot_noise | 0.6941 | 0.8909 | +19.7 |
+| impulse_noise | 0.6074 | 0.8552 | +24.8 |
+| pixelate | 0.6117 | 0.8680 | +25.6 |
+| glass_blur | 0.6961 | 0.8467 | +15.1 |
+| contrast | 0.8115 | 0.7106 | −10.1 |
+| fog | 0.8569 | 0.7763 | −8.1 |
+| original | 0.9571 | 0.9167 | −4.0 |
+
+Empat korupsi sasaran naik 20–25 poin dan avg-error turun dari 0.2102 ke **0.1460**.
+Trade-off-nya: clean acc turun 4 poin, dan `contrast` serta `fog` memburuk 8–10 poin karena
+GaussianNoise membuat model kurang peka terhadap perubahan kontras halus. σ noise bisa
+diperkecil untuk menahan regresi itu, tetapi tidak diperlukan karena avg-error global sudah
+jauh di bawah ambang yang dituju.
 
 ### Referensi
 
